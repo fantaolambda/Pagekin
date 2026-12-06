@@ -18,7 +18,7 @@ export function qualify() {
     const registry=getDesktopMigrationRegistry()
     const result=migrateSchema(new SqliteSchemaAdapter(db),registry,CURRENT_DESKTOP_SCHEMA_VERSION)
     assert.equal(result.version,CURRENT_DESKTOP_SCHEMA_VERSION)
-    db.prepare("UPDATE project_core SET project_name = ? WHERE id = 'main'").run('Android 原版迁移测试')
+    db.prepare("INSERT INTO project_core(id,project_name) VALUES ('main',?) ON CONFLICT(id) DO UPDATE SET project_name=excluded.project_name").run('Android 原版迁移测试')
     assert.throws(()=>db.transaction(()=>{db.prepare("UPDATE project_core SET project_name = ? WHERE id='main'").run('不应写入');throw Error('rollback')})(),/rollback/)
     assert.equal(db.prepare("SELECT project_name FROM project_core WHERE id='main'").pluck().get(),'Android 原版迁移测试')
     db.close();db=new Database(file,{fileMustExist:true})
