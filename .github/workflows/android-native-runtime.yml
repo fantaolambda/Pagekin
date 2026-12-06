@@ -1,0 +1,63 @@
+name: Android native Node runtime qualification
+on:
+  push:
+    branches: [android-full]
+    paths:
+      - 'android-full/runtime-probe/**'
+      - 'android-full/runtime/**'
+      - 'android-full/tests/**'
+      - 'android-full/scripts/stage-runtime-probe.sh'
+      - '.github/workflows/android-native-runtime.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;29.0.14206865 cmake;3.22.1'
+          accept-android-sdk-licenses: true
+      - name: Bundle upstream SQLite migrations
+        run: npx --yes --package=esbuild@0.25.5 esbuild android-full/tests/original-schema-test.ts --bundle --platform=node --target=node24 --format=esm --external:electron --external:better-sqlite3 --outfile=android-full/tests/original-schema-test.bundle.mjs
+      - name: Stage checksum-pinned experimental runtime
+        run: bash android-full/scripts/stage-runtime-probe.sh
+      - name: Compile JNI runtime qualification app
+        run: gradle -p android-full/runtime-probe :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Execute original SQLite migrations inside actual Android Node runtime
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: gradle -p android-full/runtime-probe :app:connectedDebugAndroidTest --no-daemon
+      - name: Collect on-device test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Android-native-runtime-test-reports
+          path: |
+            android-full/runtime-probe/app/build/reports/androidTests/connected/
+            android-full/runtime-probe/app/build/outputs/androidTest-results/connected/
+          if-no-files-found: warn

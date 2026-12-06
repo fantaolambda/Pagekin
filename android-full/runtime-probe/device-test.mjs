@@ -1,0 +1,26 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { Worker } from 'node:worker_threads'
+import { DatabaseSync } from 'node:sqlite'
+import { createHash } from 'node:crypto'
+const root=path.dirname(fileURLToPath(import.meta.url))
+const report=path.join(root,'device-result.json')
+try{
+  const db=new DatabaseSync(':memory:')
+  db.exec('CREATE TABLE probe (x INTEGER); INSERT INTO probe VALUES(42)')
+  if(db.prepare('SELECT x FROM probe').get().x!==42)throw Error('SQLite query failed')
+  db.close()
+  // Exercise real upstream migration implementation through the tested compatibility adapter.
+  await import('./android-full/tests/run-schema-test.mjs')
+  const worker=await new Promise((resolve,reject)=>{
+    const w=new Worker("const {parentPort}=require('node:worker_threads'); parentPort.postMessage(6*7)",{eval:true})
+    w.once('message',resolve);w.once('error',reject);w.once('exit',code=>{if(code)reject(Error('Worker exit '+code))})
+  })
+  if(worker!==42)throw Error('Worker returned unexpected value')
+  if(createHash('sha256').update('abc').digest('hex')!=='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')throw Error('Crypto check failed')
+  fs.writeFileSync(report+'.tmp',JSON.stringify({ok:true,node:process.versions.node,arch:process.arch,platform:process.platform,sqlite:true,schema:true,worker}))
+}catch(error){fs.writeFileSync(report+'.tmp',JSON.stringify({ok:false,error:String(error.stack||error)}))}
+fs.renameSync(report+'.tmp',report)
+// Keep the single embedded environment alive until the test process is shut down.
+setInterval(()=>{},1000)

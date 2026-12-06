@@ -1,0 +1,2 @@
+# Android native-runtime qualification (not a release)
+Tests the original Pagekin database migration code, Node SQLite, worker threads and crypto within an Android app process. The third-party Node Mobile 24.22.1-0 full binary is pinned by SHA-256 and used only for a CI experiment. It is not a reviewed production dependency. No APK is uploaded. ARM64 is compiled; x86_64 executes in the emulator. Native runtime, schema and worker test results do not imply desktop feature parity.

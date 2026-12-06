@@ -1,0 +1,41 @@
+package org.pagekin.qualification;
+import android.app.Activity;
+import android.os.Bundle;
+import android.widget.TextView;
+import java.io.*;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+public class ProbeActivity extends Activity {
+    private static final AtomicBoolean started=new AtomicBoolean();
+    private native int runNode(String root,String cache,String home);
+    @Override public void onCreate(Bundle state){
+        super.onCreate(state);
+        TextView text=new TextView(this);text.setText("Running original Pagekin SQLite qualification on Android");setContentView(text);
+        if(!started.compareAndSet(false,true))return;
+        new Thread(()->{
+            File root=new File(getFilesDir(),"runtime");
+            File report=new File(root,"device-result.json");
+            try{
+                if(report.exists()&&!report.delete())throw new IOException("old report");
+                copyTree("runtime",root);
+                System.loadLibrary("node");System.loadLibrary("pagekin_runtime");
+                int code=runNode(root.getAbsolutePath(),getCacheDir().getAbsolutePath(),getNoBackupFilesDir().getAbsolutePath());
+                if(!report.exists())throw new IOException("Node returned without a report, code="+code);
+            }catch(Throwable e){
+                try{root.mkdirs();File tmp=new File(root,"host-error.txt");Files.write(tmp.toPath(),e.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}catch(Exception ignored){}
+                runOnUiThread(()->text.setText(e.toString()));
+            }
+        },"pagekin-node").start();
+    }
+    private void copyTree(String asset,File target)throws IOException{
+        String[] children=getAssets().list(asset);
+        if(children!=null&&children.length>0){
+            if(!target.isDirectory()&&!target.mkdirs())throw new IOException(target.toString());
+            for(String child:children)copyTree(asset+"/"+child,new File(target,child));
+        }else{
+            try(InputStream in=getAssets().open(asset)){Files.copy(in,target.toPath(),StandardCopyOption.REPLACE_EXISTING);}
+        }
+    }
+}
