@@ -28,3 +28,6 @@ cp android-full/tests/{run-project-knowledge-test.mjs,project-knowledge-test.bun
 cp android-full/tests/{run-project-controller-test.mjs,project-controller-test.bundle.mjs,project-sqlite-worker.js,project-sqlite-worker.bundle.mjs} "$assets/android-full/tests/"
 cp android-full/runtime/apache-arrow.cjs "$assets/android-full/runtime/"
 printf '{"type":"module"}\n' > "$assets/package.json"
+cp android-full/runtime-probe/renderer-host.bundle.mjs "$assets/"
+cp android-full/tests/{project-sqlite-worker.js,project-sqlite-worker.bundle.mjs} "$assets/"
+node android-full/scripts/stage-original-renderer.mjs

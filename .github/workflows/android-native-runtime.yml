@@ -50,6 +50,10 @@ jobs:
           pnpm exec esbuild android-full/tests/project-controller-test.ts --bundle --platform=node --target=node24 --format=esm --external:better-sqlite3 --alias:electron=./android-full/runtime/electron-compat.ts --alias:@lancedb/lancedb=./android-full/runtime/lance-compat.ts --banner:js="import {createRequire as createMobileRequire} from 'node:module'; const require=createMobileRequire(import.meta.url);" --outfile=android-full/tests/project-controller-test.bundle.mjs
           pnpm exec esbuild android-full/runtime/project-worker-entry.ts --bundle --platform=node --target=node24 --format=esm --external:better-sqlite3 --alias:electron=./android-full/runtime/electron-compat.ts --alias:@lancedb/lancedb=./android-full/runtime/lance-compat.ts --banner:js="import {createRequire as createMobileRequire} from 'node:module'; const require=createMobileRequire(import.meta.url);" --outfile=android-full/tests/project-sqlite-worker.bundle.mjs
           pnpm exec esbuild android-full/runtime/arrow-entry.ts --bundle --platform=node --target=node24 --format=cjs --outfile=android-full/runtime/apache-arrow.cjs
+      - name: Bundle original renderer and qualification host
+        run: |
+          pnpm exec vite build --config vite.android.config.ts
+          pnpm exec esbuild android-full/runtime/renderer-host-entry.ts --bundle --platform=node --target=node24 --format=esm --external:better-sqlite3 --alias:electron=./android-full/runtime/electron-compat.ts --alias:@lancedb/lancedb=./android-full/runtime/lance-compat.ts --banner:js="import {createRequire as createMobileRequire} from 'node:module'; const require=createMobileRequire(import.meta.url);" --outfile=android-full/runtime-probe/renderer-host.bundle.mjs
       - name: Stage checksum-pinned experimental runtime
         run: bash android-full/scripts/stage-runtime-probe.sh
       - name: Compile JNI runtime qualification app

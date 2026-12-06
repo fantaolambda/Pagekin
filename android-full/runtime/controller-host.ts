@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import http from 'node:http'
 import { EventEmitter } from 'node:events'
+import { createEventJournal } from './event-journal.mjs'
 import { randomBytes,timingSafeEqual } from 'node:crypto'
 import { configurePlatform,dispatch,registeredChannels,ipcMain } from './electron-compat'
 import { runGlobalDataMigration,activateGlobalData } from '../../electron/services/global-data-migration'
@@ -16,7 +17,7 @@ import { guardIpcRegistration,rejectUnlistedIpc,handle } from '../../electron/ip
 const appDataChannels=[
 'startup:get-state','startup:appearance-ack','config:get','config:set','llm:list-models','llm:save-model','llm:delete-model','llm:get-default-model','llm:set-default-model','llm:get-default-embedding-model','llm:set-default-embedding-model','llm:get-default-rerank-model','llm:set-default-rerank-model','llm:get-stage-models','llm:set-stage-model','llm:test-connection','llm:discover-models','llm:discover-local-context-window','prompt:load-global','prompt:save-global','prompt:delete-global','skills:list-user','skills:inspect-github','skills:install-github','skills:pick-local','skills:install-local','skills:uninstall-user'
 ]
-export type HostExtension={channels:readonly string[],register:()=>void,close?:()=>void|Promise<void>}
+export type HostExtension={channels:readonly string[],register:()=>void,events?:readonly string[],close?:()=>void|Promise<void>}
 type Options={root:string,locale:string,dialog?:Parameters<typeof configurePlatform>[0]['dialog'],extension?:HostExtension}
 const MAX_REQUEST=2*1024*1024
 function validToken(given:unknown,expected:Buffer){
@@ -39,7 +40,8 @@ export async function startControllerHost(options:Options){
  activateGlobalData(migration);ensureVelaHome()
  const rendererUrl='https://appassets.androidplatform.net/assets/renderer/index.html'
  let closed=false
- const sender=Object.assign(new EventEmitter(),{id:1,mainFrame:{url:rendererUrl},isDestroyed:()=>closed})
+ const journal=createEventJournal(['generation:snapshot','generation:reasoning','update:state','window:close-requested','portable-export:progress',...(options.extension?.events??[])])
+ const sender=Object.assign(new EventEmitter(),{id:1,mainFrame:{url:rendererUrl},isDestroyed:()=>closed,send:(channel:string,...args:unknown[])=>{if(closed)throw Error('IPC_SENDER_CLOSED');journal.publish(channel,args)}})
  const event={sender,senderFrame:sender.mainFrame}
  guardIpcRegistration(ipcMain,rejectUnlistedIpc(false))
  registerStartupController({ipc:{handle:(channel,listener)=>handle(channel,listener)},getTrustedSender:()=>sender,rendererUrl,getGlobalGeneration:()=>migration.globalGeneration,getBlockedCode:()=>undefined})
@@ -52,9 +54,10 @@ export async function startControllerHost(options:Options){
   const json=(status:number,data:unknown)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))}
   // Native-only transport; reject browser-origin requests, arbitrary routes and missing capabilities.
   if(closed||req.headers.origin||req.headers['sec-fetch-site']||!validToken(req.headers['x-pagekin-token'],token)){json(403,{ok:false,error:'FORBIDDEN'});return}
-  if(req.method!=='POST'||req.url!=='/invoke'||req.headers['content-type']?.split(';')[0]!=='application/json'){json(404,{ok:false,error:'NOT_FOUND'});return}
+  if(req.method!=='POST'||!['/invoke','/events'].includes(req.url??'')||req.headers['content-type']?.split(';')[0]!=='application/json'){json(404,{ok:false,error:'NOT_FOUND'});return}
   try{
    const value=await parseRequest(req)
+   if(req.url==='/events'){json(200,{ok:true,value:journal.read(value?.after)});return}
    if(!value||typeof value.channel!=='string'||!Array.isArray(value.args)||value.args.length>16){json(400,{ok:false,error:'INVALID_REQUEST'});return}
    if(!allowed.has(value.channel)){json(404,{ok:false,error:'IPC_UNAVAILABLE'});return}
    const result=await dispatch(value.channel,event,value.args)

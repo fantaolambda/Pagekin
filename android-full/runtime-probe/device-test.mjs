@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { Worker } from 'node:worker_threads'
 import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
+import { registerHooks } from 'node:module'
+import { pathToFileURL } from 'node:url'
 const root=path.dirname(fileURLToPath(import.meta.url))
 const report=path.join(root,'device-result.json')
 try{
@@ -22,9 +24,12 @@ try{
   await import('./android-full/tests/run-controller-test.mjs')
   await import('./android-full/tests/run-project-knowledge-test.mjs')
   await import('./android-full/tests/run-project-controller-test.mjs')
-  const {startControllerHost}=await import('./controller-host.bundle.mjs')
+  const sqlite=pathToFileURL(path.join(root,'android-full/runtime/sqlite-compat.cjs')).href
+  const arrow=pathToFileURL(path.join(root,'android-full/runtime/apache-arrow.cjs')).href
+  registerHooks({resolve(specifier,context,next){if(specifier==='better-sqlite3')return {url:sqlite,shortCircuit:true};if(specifier==='apache-arrow')return {url:arrow,shortCircuit:true};return next(specifier,context)}})
+  const {startRendererQualificationHost}=await import('./renderer-host.bundle.mjs')
   const appData=path.join(root,'bridge-app-data');fs.mkdirSync(appData,{recursive:true})
-  const host=await startControllerHost({root:appData,locale:'zh-CN'})
+  const host=await startRendererQualificationHost(appData)
   const descriptor=path.join(root,'host.json')
   fs.writeFileSync(descriptor+'.tmp',JSON.stringify({url:host.url,token:host.token}),{mode:0o600});fs.renameSync(descriptor+'.tmp',descriptor)
   fs.writeFileSync(report+'.tmp',JSON.stringify({ok:true,node:process.versions.node,arch:process.arch,platform:process.platform,sqlite:true,schema:true,controllers:true,projectKnowledge:true,projectController:true,worker}))

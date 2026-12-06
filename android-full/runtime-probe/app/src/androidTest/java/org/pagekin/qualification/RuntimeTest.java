@@ -25,11 +25,27 @@ public class RuntimeTest {
       assertTrue(latch.await(5,java.util.concurrent.TimeUnit.SECONDS));
       last=value.get();
       if(last!=null&&last.startsWith("{")){
-        JSONObject result=new JSONObject(last);assertTrue(result.toString(),result.getBoolean("ok"));assertTrue(result.getBoolean("originalConfig"));return;
+        JSONObject result=new JSONObject(last);assertTrue(result.toString(),result.getBoolean("ok"));assertTrue(result.getBoolean("originalConfig"));assertTrue(result.getBoolean("events"));assertTrue(result.getBoolean("originalProjectCreated"));return;
       }
       SystemClock.sleep(200);
     }
     fail("Original native WebView IPC bridge never completed: "+last);
+  }
+  private void awaitOriginalRenderer(ActivityScenario<ProbeActivity> scenario)throws Exception{
+    scenario.onActivity(a->{try{a.openOriginalRenderer();}catch(Exception e){throw new RuntimeException(e);}});
+    long deadline=SystemClock.elapsedRealtime()+45000;String last=null;
+    while(SystemClock.elapsedRealtime()<deadline){
+      java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+      java.util.concurrent.atomic.AtomicReference<String> value=new java.util.concurrent.atomic.AtomicReference<>();
+      scenario.onActivity(a->{
+        android.webkit.WebView web=(android.webkit.WebView)((android.view.ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0);
+        web.evaluateJavascript("({ready:!!document.querySelector('.stage-root'),book:document.body.innerText.includes('安卓原版书房验收'),text:document.body.innerText.slice(0,500)})",r->{value.set(r);latch.countDown();});
+      });
+      assertTrue(latch.await(5,java.util.concurrent.TimeUnit.SECONDS));last=value.get();
+      if(last!=null&&last.startsWith("{")){JSONObject result=new JSONObject(last);if(result.optBoolean("ready")&&result.optBoolean("book"))return;}
+      SystemClock.sleep(250);
+    }
+    fail("Original React workspace did not render the real book: "+last);
   }
   @Test public void originalSchemaAndWorkerOnEmbeddedAndroidNode()throws Exception{
     File root=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getFilesDir(),"runtime");
@@ -50,6 +66,7 @@ public class RuntimeTest {
       assertTrue(result.getBoolean("projectKnowledge"));
       assertTrue(result.getBoolean("projectController"));
       awaitWebViewBridge(scenario);
+      awaitOriginalRenderer(scenario);
       android.util.Log.i("PagekinQualification",result.toString());
     }
   }

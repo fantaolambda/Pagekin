@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: '24'
       - name: SQLite compatibility unit tests
-        run: node --test android-full/tests/sqlite-compat.test.cjs
+        run: node --test android-full/tests/sqlite-compat.test.cjs android-full/tests/event-journal.test.mjs
       - name: Bundle original migration implementation
         run: npx --yes --package=esbuild@0.25.5 esbuild android-full/tests/original-schema-test.ts --bundle --platform=node --target=node24 --format=esm --external:electron --external:better-sqlite3 --outfile=android-full/tests/original-schema-test.bundle.mjs
       - name: Run original schema migration and persistence gate
