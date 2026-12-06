@@ -19,7 +19,13 @@ try{
   })
   if(worker!==42)throw Error('Worker returned unexpected value')
   if(createHash('sha256').update('abc').digest('hex')!=='ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad')throw Error('Crypto check failed')
-  fs.writeFileSync(report+'.tmp',JSON.stringify({ok:true,node:process.versions.node,arch:process.arch,platform:process.platform,sqlite:true,schema:true,worker}))
+  await import('./android-full/tests/run-controller-test.mjs')
+  const {startControllerHost}=await import('./controller-host.bundle.mjs')
+  const appData=path.join(root,'bridge-app-data');fs.mkdirSync(appData,{recursive:true})
+  const host=await startControllerHost({root:appData,locale:'zh-CN'})
+  const descriptor=path.join(root,'host.json')
+  fs.writeFileSync(descriptor+'.tmp',JSON.stringify({url:host.url,token:host.token}),{mode:0o600});fs.renameSync(descriptor+'.tmp',descriptor)
+  fs.writeFileSync(report+'.tmp',JSON.stringify({ok:true,node:process.versions.node,arch:process.arch,platform:process.platform,sqlite:true,schema:true,controllers:true,worker}))
 }catch(error){fs.writeFileSync(report+'.tmp',JSON.stringify({ok:false,error:String(error.stack||error)}))}
 fs.renameSync(report+'.tmp',report)
 // Keep the single embedded environment alive until the test process is shut down.

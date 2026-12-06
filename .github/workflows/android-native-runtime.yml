@@ -33,6 +33,10 @@ jobs:
           accept-android-sdk-licenses: true
       - name: Bundle upstream SQLite migrations
         run: npx --yes --package=esbuild@0.25.5 esbuild android-full/tests/original-schema-test.ts --bundle --platform=node --target=node24 --format=esm --external:electron --external:better-sqlite3 --outfile=android-full/tests/original-schema-test.bundle.mjs
+      - name: Bundle original application controllers for Android
+        run: |
+          npx --yes --package=esbuild@0.25.5 esbuild android-full/tests/controller-host-test.ts --bundle --platform=node --target=node24 --format=esm --alias:electron=./android-full/runtime/electron-compat.ts --outfile=android-full/tests/controller-host-test.bundle.mjs
+          npx --yes --package=esbuild@0.25.5 esbuild android-full/runtime/controller-host.ts --bundle --platform=node --target=node24 --format=esm --alias:electron=./android-full/runtime/electron-compat.ts --outfile=android-full/runtime-probe/controller-host.bundle.mjs
       - name: Stage checksum-pinned experimental runtime
         run: bash android-full/scripts/stage-runtime-probe.sh
       - name: Compile JNI runtime qualification app

@@ -11,6 +11,26 @@ import java.nio.file.Files;
 import static org.junit.Assert.*;
 @RunWith(AndroidJUnit4.class)
 public class RuntimeTest {
+  private void awaitWebViewBridge(ActivityScenario<ProbeActivity> scenario)throws Exception{
+    long deadline=SystemClock.elapsedRealtime()+30000;
+    String last=null;
+    while(SystemClock.elapsedRealtime()<deadline){
+      java.util.concurrent.CountDownLatch latch=new java.util.concurrent.CountDownLatch(1);
+      java.util.concurrent.atomic.AtomicReference<String> value=new java.util.concurrent.atomic.AtomicReference<>();
+      scenario.onActivity(a->{
+        android.view.View child=((android.view.ViewGroup)a.findViewById(android.R.id.content)).getChildAt(0);
+        if(!(child instanceof android.webkit.WebView)){latch.countDown();return;}
+        ((android.webkit.WebView)child).evaluateJavascript("window.bridgeQualification||null",r->{value.set(r);latch.countDown();});
+      });
+      assertTrue(latch.await(5,java.util.concurrent.TimeUnit.SECONDS));
+      last=value.get();
+      if(last!=null&&last.startsWith("{")){
+        JSONObject result=new JSONObject(last);assertTrue(result.toString(),result.getBoolean("ok"));assertTrue(result.getBoolean("originalConfig"));return;
+      }
+      SystemClock.sleep(200);
+    }
+    fail("Original native WebView IPC bridge never completed: "+last);
+  }
   @Test public void originalSchemaAndWorkerOnEmbeddedAndroidNode()throws Exception{
     File root=new File(InstrumentationRegistry.getInstrumentation().getTargetContext().getFilesDir(),"runtime");
     File report=new File(root,"device-result.json"),error=new File(root,"host-error.txt");
@@ -26,6 +46,8 @@ public class RuntimeTest {
       assertEquals(42,result.getInt("worker"));
       assertTrue(result.getBoolean("sqlite"));
       assertTrue(result.getBoolean("schema"));
+      assertTrue(result.getBoolean("controllers"));
+      awaitWebViewBridge(scenario);
       android.util.Log.i("PagekinQualification",result.toString());
     }
   }

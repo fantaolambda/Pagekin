@@ -9,6 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class ProbeActivity extends Activity {
     private static final AtomicBoolean started=new AtomicBoolean();
+    private NativeIpcBridge bridge;
     private native int runNode(String root,String cache,String home);
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
@@ -20,6 +21,9 @@ public class ProbeActivity extends Activity {
             try{
                 if(report.exists()&&!report.delete())throw new IOException("old report");
                 copyTree("runtime",root);
+                File descriptor=new File(root,"host.json");
+                if(descriptor.exists()&&!descriptor.delete())throw new IOException("old host descriptor");
+                waitForHost(descriptor);
                 System.loadLibrary("node");System.loadLibrary("pagekin_runtime");
                 int code=runNode(root.getAbsolutePath(),getCacheDir().getAbsolutePath(),getNoBackupFilesDir().getAbsolutePath());
                 if(!report.exists())throw new IOException("Node returned without a report, code="+code);
@@ -29,6 +33,21 @@ public class ProbeActivity extends Activity {
             }
         },"pagekin-node").start();
     }
+    private void waitForHost(File descriptor){
+        new Thread(()->{
+            long deadline=android.os.SystemClock.elapsedRealtime()+120000;
+            while(!descriptor.exists()&&android.os.SystemClock.elapsedRealtime()<deadline)android.os.SystemClock.sleep(100);
+            if(!descriptor.exists())return;
+            try{
+                org.json.JSONObject config=new org.json.JSONObject(new String(Files.readAllBytes(descriptor.toPath()),java.nio.charset.StandardCharsets.UTF_8));
+                runOnUiThread(()->{
+                    try{android.webkit.WebView web=new android.webkit.WebView(this);setContentView(web);bridge=new NativeIpcBridge(web,config);}
+                    catch(Exception e){try{Files.write(new File(descriptor.getParentFile(),"host-error.txt").toPath(),e.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}catch(Exception ignored){}}
+                });
+            }catch(Exception ignored){}
+        },"pagekin-host-ready").start();
+    }
+    @Override protected void onDestroy(){if(bridge!=null)bridge.close();super.onDestroy();}
     private void copyTree(String asset,File target)throws IOException{
         String[] children=getAssets().list(asset);
         if(children!=null&&children.length>0){
