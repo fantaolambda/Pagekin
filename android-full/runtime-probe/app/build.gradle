@@ -14,7 +14,7 @@ android {
         externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_shared'; cppFlags '-std=c++20' } }
     }
     externalNativeBuild { cmake { path 'CMakeLists.txt'; version '3.22.1' } }
-    sourceSets { main { jniLibs.srcDirs 'libnode/bin' } }
+    // AGP packages the imported CMake target automatically; do not duplicate it in jniLibs.
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
 }
 dependencies {
