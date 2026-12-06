@@ -64,7 +64,7 @@ final class NativeIpcBridge implements AutoCloseable {
                 }
                 JSONObject json=new JSONObject(result);
                 if(json.optBoolean("ok",false)){
-                    Object value=json.opt("value");reply(id,true,value==null||value==JSONObject.NULL?"null":JSONObject.valueToString(value));
+                    Object value=json.opt("value");reply(id,true,value==null||value==JSONObject.NULL?"null":(value instanceof String?JSONObject.quote((String)value):value.toString()));
                 }else reply(id,false,json.optString("error","IPC_HANDLER_FAILED"));
             }catch(Exception e){reply(id,false,"IPC_TRANSPORT_FAILED");}finally{if(conn!=null)conn.disconnect();}
         });
