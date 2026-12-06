@@ -55,3 +55,16 @@ jobs:
           name: original-ipc-inventory
           path: android-full/reports/
           if-no-files-found: error
+
+  controllers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Bundle original startup, config, model and Skill controllers
+        run: npx --yes --package=esbuild@0.25.5 esbuild android-full/tests/controller-host-test.ts --bundle --platform=node --target=node24 --format=esm --alias:electron=./android-full/runtime/electron-compat.ts --outfile=android-full/tests/controller-host-test.bundle.mjs
+      - name: Exercise original controller code through authenticated local transport
+        run: node android-full/tests/run-controller-test.mjs
