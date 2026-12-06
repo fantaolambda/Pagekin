@@ -37,6 +37,14 @@ jobs:
         run: |
           npx --yes --package=esbuild@0.25.5 esbuild android-full/tests/controller-host-test.ts --bundle --platform=node --target=node24 --format=esm --alias:electron=./android-full/runtime/electron-compat.ts --outfile=android-full/tests/controller-host-test.bundle.mjs
           npx --yes --package=esbuild@0.25.5 esbuild android-full/runtime/controller-host.ts --bundle --platform=node --target=node24 --format=esm --alias:electron=./android-full/runtime/electron-compat.ts --outfile=android-full/runtime-probe/controller-host.bundle.mjs
+      - name: Install locked project dependencies
+        run: |
+          npm install --global pnpm@11.11.0
+          pnpm install --frozen-lockfile --ignore-scripts
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Bundle original project and mobile knowledge services
+        run: pnpm exec esbuild android-full/tests/project-knowledge-test.ts --bundle --platform=node --target=node24 --format=esm --external:electron --external:better-sqlite3 --alias:@lancedb/lancedb=./android-full/runtime/lance-compat.ts --banner:js="import {createRequire as createMobileRequire} from 'node:module'; const require=createMobileRequire(import.meta.url);" --outfile=android-full/tests/project-knowledge-test.bundle.mjs
       - name: Stage checksum-pinned experimental runtime
         run: bash android-full/scripts/stage-runtime-probe.sh
       - name: Compile JNI runtime qualification app

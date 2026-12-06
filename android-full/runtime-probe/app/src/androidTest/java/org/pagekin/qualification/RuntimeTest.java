@@ -47,6 +47,7 @@ public class RuntimeTest {
       assertTrue(result.getBoolean("sqlite"));
       assertTrue(result.getBoolean("schema"));
       assertTrue(result.getBoolean("controllers"));
+      assertTrue(result.getBoolean("projectKnowledge"));
       awaitWebViewBridge(scenario);
       android.util.Log.i("PagekinQualification",result.toString());
     }
