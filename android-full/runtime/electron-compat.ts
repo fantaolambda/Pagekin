@@ -31,3 +31,9 @@ export const dialog={
   async showOpenDialog(options:unknown){const port=ready().dialog;if(!port)throw Error('ANDROID_FILE_PICKER_NOT_CONNECTED');return port.showOpenDialog(options)},
   async showSaveDialog(options:unknown){const port=ready().dialog;if(!port)throw Error('ANDROID_FILE_PICKER_NOT_CONNECTED');return port.showSaveDialog(options)},
 }
+
+// Fail closed when an unported desktop-only service is actually invoked.
+function unavailable(name:string):any{
+ return new Proxy(function(){throw Error('ANDROID_PLATFORM_UNAVAILABLE:'+name)}, {get(_target,key){if(key==='then')return undefined;throw Error('ANDROID_PLATFORM_UNAVAILABLE:'+name+'.'+String(key))}})
+}
+export const nativeImage=unavailable('nativeImage'), BrowserWindow=unavailable('BrowserWindow'), shell=unavailable('shell'), safeStorage=unavailable('safeStorage'), Notification=unavailable('Notification'), net=unavailable('net'), session=unavailable('session')

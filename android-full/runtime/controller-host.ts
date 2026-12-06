@@ -3,6 +3,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import http from 'node:http'
+import { EventEmitter } from 'node:events'
 import { randomBytes,timingSafeEqual } from 'node:crypto'
 import { configurePlatform,dispatch,registeredChannels,ipcMain } from './electron-compat'
 import { runGlobalDataMigration,activateGlobalData } from '../../electron/services/global-data-migration'
@@ -12,10 +13,11 @@ import { registerLLMController } from '../../electron/controllers/llm-controller
 import { registerAppDataController } from '../../electron/controllers/app-data-controller'
 import { registerStartupController } from '../../electron/controllers/startup-controller'
 import { guardIpcRegistration,rejectUnlistedIpc,handle } from '../../electron/ipc/handle'
-const allowed=new Set([
+const appDataChannels=[
 'startup:get-state','startup:appearance-ack','config:get','config:set','llm:list-models','llm:save-model','llm:delete-model','llm:get-default-model','llm:set-default-model','llm:get-default-embedding-model','llm:set-default-embedding-model','llm:get-default-rerank-model','llm:set-default-rerank-model','llm:get-stage-models','llm:set-stage-model','llm:test-connection','llm:discover-models','llm:discover-local-context-window','prompt:load-global','prompt:save-global','prompt:delete-global','skills:list-user','skills:inspect-github','skills:install-github','skills:pick-local','skills:install-local','skills:uninstall-user'
-])
-type Options={root:string,locale:string,dialog?:Parameters<typeof configurePlatform>[0]['dialog']}
+]
+export type HostExtension={channels:readonly string[],register:()=>void,close?:()=>void|Promise<void>}
+type Options={root:string,locale:string,dialog?:Parameters<typeof configurePlatform>[0]['dialog'],extension?:HostExtension}
 const MAX_REQUEST=2*1024*1024
 function validToken(given:unknown,expected:Buffer){
  if(typeof given!=='string'||!/^[0-9a-f]{64}$/.test(given))return false
@@ -27,6 +29,7 @@ async function parseRequest(req:http.IncomingMessage){
  return JSON.parse(Buffer.concat(chunks).toString('utf8'))
 }
 export async function startControllerHost(options:Options){
+ const allowed=new Set([...appDataChannels,...(options.extension?.channels??[])])
  const root=fs.realpathSync(options.root)
  const roots={legacySource:path.join(root,'legacy'),canonicalTarget:path.join(root,'canonical'),userData:path.join(root,'userData')}
  fs.mkdirSync(roots.userData,{recursive:true})
@@ -36,11 +39,12 @@ export async function startControllerHost(options:Options){
  activateGlobalData(migration);ensureVelaHome()
  const rendererUrl='https://appassets.androidplatform.net/assets/renderer/index.html'
  let closed=false
- const sender={id:1,mainFrame:{url:rendererUrl},isDestroyed:()=>closed}
+ const sender=Object.assign(new EventEmitter(),{id:1,mainFrame:{url:rendererUrl},isDestroyed:()=>closed})
  const event={sender,senderFrame:sender.mainFrame}
  guardIpcRegistration(ipcMain,rejectUnlistedIpc(false))
  registerStartupController({ipc:{handle:(channel,listener)=>handle(channel,listener)},getTrustedSender:()=>sender,rendererUrl,getGlobalGeneration:()=>migration.globalGeneration,getBlockedCode:()=>undefined})
  registerConfigController();registerLLMController();registerAppDataController()
+ options.extension?.register()
  const registered=registeredChannels()
  for(const channel of allowed)if(!registered.includes(channel))throw Error('IPC_NOT_REGISTERED:'+channel)
  const token=randomBytes(32)
@@ -61,5 +65,5 @@ export async function startControllerHost(options:Options){
  await new Promise<void>((resolve,reject)=>{server.once('error',reject);server.listen(0,'127.0.0.1',()=>resolve())})
  const address=server.address()
  if(!address||typeof address==='string')throw Error('IPC_LISTEN_FAILED')
- return {url:'http://127.0.0.1:'+address.port+'/invoke',token:token.toString('hex'),channels:[...allowed].sort(),async close(){closed=true;server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()))}}
+ return {url:'http://127.0.0.1:'+address.port+'/invoke',token:token.toString('hex'),channels:[...allowed].sort(),async close(){closed=true;sender.emit('destroyed');server.closeAllConnections();await new Promise<void>(resolve=>server.close(()=>resolve()));await options.extension?.close?.()}}
 }
