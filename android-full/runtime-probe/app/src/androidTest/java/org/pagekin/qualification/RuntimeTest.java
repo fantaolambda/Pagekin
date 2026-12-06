@@ -18,9 +18,9 @@ public class RuntimeTest {
     try(ActivityScenario<ProbeActivity> scenario=ActivityScenario.launch(ProbeActivity.class)){
       long deadline=SystemClock.elapsedRealtime()+120000;
       while(!report.exists()&&!error.exists()&&SystemClock.elapsedRealtime()<deadline)SystemClock.sleep(200);
-      if(error.exists())fail(Files.readString(error.toPath()));
+      if(error.exists())fail(new String(Files.readAllBytes(error.toPath()), java.nio.charset.StandardCharsets.UTF_8));
       assertTrue("Embedded Node did not report",report.exists());
-      JSONObject result=new JSONObject(Files.readString(report.toPath()));
+      JSONObject result=new JSONObject(new String(Files.readAllBytes(report.toPath()), java.nio.charset.StandardCharsets.UTF_8));
       assertTrue(result.toString(),result.getBoolean("ok"));
       assertEquals("24.22.1",result.getString("node"));
       assertEquals(42,result.getInt("worker"));
