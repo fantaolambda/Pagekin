@@ -25,3 +25,6 @@ cp android-full/tests/{run-schema-test.mjs,electron-migration-stub.mjs,original-
 cp android-full/tests/{run-controller-test.mjs,controller-host-test.bundle.mjs} "$assets/android-full/tests/"
 cp android-full/runtime-probe/controller-host.bundle.mjs "$assets/"
 cp android-full/tests/{run-project-knowledge-test.mjs,project-knowledge-test.bundle.mjs} "$assets/android-full/tests/"
+cp android-full/tests/{run-project-controller-test.mjs,project-controller-test.bundle.mjs,project-sqlite-worker.js,project-sqlite-worker.bundle.mjs} "$assets/android-full/tests/"
+cp android-full/runtime/apache-arrow.cjs "$assets/android-full/runtime/"
+printf '{"type":"module"}\n' > "$assets/package.json"

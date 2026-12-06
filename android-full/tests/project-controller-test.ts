@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { startControllerHost } from '../runtime/controller-host'
 import { projectExtension } from '../runtime/project-controller-extension'
 export async function qualifyProjectController(){
- const root=fs.mkdtempSync(path.join(tmpdir(),'pagekin-project-controller-'))
+ const root=fs.mkdtempSync(path.join(fs.realpathSync.native(tmpdir()),'pagekin-project-controller-'))
  const projects=path.join(root,'books');fs.mkdirSync(projects)
  process.env.PAGEKIN_MOBILE_WORKER_DATA=path.join(root,'userData')
  let selected=projects

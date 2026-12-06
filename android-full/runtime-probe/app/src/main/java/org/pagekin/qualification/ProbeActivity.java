@@ -25,7 +25,7 @@ public class ProbeActivity extends Activity {
                 if(descriptor.exists()&&!descriptor.delete())throw new IOException("old host descriptor");
                 waitForHost(descriptor);
                 System.loadLibrary("node");System.loadLibrary("pagekin_runtime");
-                int code=runNode(root.getAbsolutePath(),getCacheDir().getAbsolutePath(),getNoBackupFilesDir().getAbsolutePath());
+                int code=runNode(root.getCanonicalPath(),getCacheDir().getCanonicalPath(),getNoBackupFilesDir().getCanonicalPath());
                 if(!report.exists())throw new IOException("Node returned without a report, code="+code);
             }catch(Throwable e){
                 try{root.mkdirs();File tmp=new File(root,"host-error.txt");Files.write(tmp.toPath(),e.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));}catch(Exception ignored){}

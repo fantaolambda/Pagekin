@@ -10,7 +10,7 @@ import { DraftRepository } from '../../electron/repositories/draft-repository'
 import { addChunks,search,getStats,listDocuments,closeConnection,getConnection,removeDocument,readPortableKnowledgeSnapshot,restorePortableKnowledgeSnapshot,serializePortableKnowledgeSnapshot } from '../../electron/vector-store'
 import { getProjectDataRoot } from '../../electron/services/project-data-locator'
 export async function qualifyProjectKnowledge(){
- const root=fs.mkdtempSync(path.join(tmpdir(),'pagekin-mobile-project-'))
+ const root=fs.mkdtempSync(path.join(fs.realpathSync.native(tmpdir()),'pagekin-mobile-project-'))
  const project=path.join(root,'book'),other=path.join(root,'portable-restore')
  fs.mkdirSync(project);fs.mkdirSync(other)
  const model={modelFingerprint:'fixture|embedding-model',distanceMetric:'l2'}
