@@ -1,0 +1,46 @@
+name: Android Preview APK
+on:
+  push:
+    branches: [android]
+    paths:
+      - 'android-app/**'
+      - 'src/services/builtin-prompt-templates.ts'
+      - 'src/services/prompt-language.ts'
+      - 'src/shared/**'
+      - '.github/workflows/android-preview.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Install Android SDK 35
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Bundle upstream writing prompt modules
+        run: npx --yes --package=esbuild@0.25.5 esbuild android-app/prompt-entry.ts --bundle --platform=browser --format=iife --global-name=PagekinPrompts --target=es2022 --outfile=android-app/app/src/main/assets/prompts.js
+      - name: Validate JavaScript and original prompt availability
+        run: |
+          node --check android-app/app/src/main/assets/app.js
+          node --input-type=module -e "import fs from 'node:fs'; import vm from 'node:vm'; const ctx=vm.createContext({}); vm.runInContext(fs.readFileSync('android-app/app/src/main/assets/prompts.js','utf8'),ctx); for(const key of ['premise','character_dynamics','world_building','synopsis','chapter_blueprint_chunk','first_chapter_draft','next_chapter_draft','consistency_check','refine_chapter','generate_chapter_notes']) { const m=ctx.PagekinPrompts.makePrompt(key,{}); if(m.length!==2||!m[1].content) throw Error(key); }"
+      - name: Assemble installable debug APK
+        run: gradle -p android-app :app:assembleDebug --no-daemon
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pagekin-Android-preview-debug
+          path: android-app/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
