@@ -68,3 +68,22 @@ jobs:
         run: npx --yes --package=esbuild@0.25.5 esbuild android-full/tests/controller-host-test.ts --bundle --platform=node --target=node24 --format=esm --alias:electron=./android-full/runtime/electron-compat.ts --outfile=android-full/tests/controller-host-test.bundle.mjs
       - name: Exercise original controller code through authenticated local transport
         run: node android-full/tests/run-controller-test.mjs
+
+  project-knowledge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install locked dependencies
+        run: |
+          npm install --global pnpm@11.11.0
+          pnpm install --frozen-lockfile --ignore-scripts
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Bundle original project repositories and knowledge service
+        run: pnpm exec esbuild android-full/tests/project-knowledge-test.ts --bundle --platform=node --target=node24 --format=esm --external:electron --external:better-sqlite3 --alias:@lancedb/lancedb=./android-full/runtime/lance-compat.ts --banner:js="import {createRequire as createMobileRequire} from 'node:module'; const require=createMobileRequire(import.meta.url);" --outfile=android-full/tests/project-knowledge-test.bundle.mjs
+      - name: Test original project, draft and knowledge roundtrip
+        run: node android-full/tests/run-project-knowledge-test.mjs
