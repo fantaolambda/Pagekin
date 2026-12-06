@@ -1,0 +1,57 @@
+name: Full Android port qualification
+on:
+  push:
+    branches: [android-full]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sqlite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: SQLite compatibility unit tests
+        run: node --test android-full/tests/sqlite-compat.test.cjs
+      - name: Bundle original migration implementation
+        run: npx --yes --package=esbuild@0.25.5 esbuild android-full/tests/original-schema-test.ts --bundle --platform=node --target=node24 --format=esm --external:electron --external:better-sqlite3 --outfile=android-full/tests/original-schema-test.bundle.mjs
+      - name: Run original schema migration and persistence gate
+        run: node android-full/tests/run-schema-test.mjs
+  renderer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install locked dependencies without Electron binaries
+        run: |
+          npm install --global pnpm@11.11.0
+          pnpm install --frozen-lockfile --ignore-scripts
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      - name: Compile original renderer
+        run: pnpm exec vite build --config vite.android.config.ts
+      - name: Upload original renderer qualification artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: original-renderer-not-an-apk
+          path: dist-android-renderer/
+          if-no-files-found: error
+  inventory:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node android-full/scripts/audit-ipc.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: original-ipc-inventory
+          path: android-full/reports/
+          if-no-files-found: error
